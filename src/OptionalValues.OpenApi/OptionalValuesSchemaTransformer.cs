@@ -1,5 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
 using Microsoft.AspNetCore.OpenApi;
@@ -144,6 +146,15 @@ internal class OptionalValuesSchemaTransformer : IOpenApiSchemaTransformer
                 {
                     schema.Required ??= new HashSet<string>(StringComparer.Ordinal);
                     schema.Required.Add(prop.Name);
+                }
+                else if (prop.AssociatedParameter is { HasDefaultValue: false, IsMemberInitializer: false }
+                    && !context.JsonTypeInfo.Options.RespectRequiredConstructorParameters
+                    && !prop.IsRequired
+                    && !propAttributes.Any(x => x is JsonRequiredAttribute or RequiredAttribute or RequiredMemberAttribute))
+                {
+                    // The schema exporter marks non-defaulted constructor parameters as required
+                    // even when the serializer accepts an omitted argument.
+                    schema.Required?.Remove(prop.Name);
                 }
             }
         }
