@@ -19,7 +19,9 @@ internal static class OptionalValueJsonTypeInfoResolverModifier
                 continue;
             }
 
-            jsonPropertyInfo.ShouldSerialize = (_, value) => ((IOptionalValueInternals)value!).IsSpecified;
+            var shouldSerialize = jsonPropertyInfo.ShouldSerialize;
+            jsonPropertyInfo.ShouldSerialize = (owner, value) =>
+                ((IOptionalValueInternals)value!).IsSpecified && (shouldSerialize is null || shouldSerialize(owner, value));
             jsonPropertyInfo.IsRequired = false; // OptionalValue<T> is never required
 
 #if NET9_0_OR_GREATER
