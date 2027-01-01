@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 using Shouldly;
 
@@ -281,6 +282,28 @@ public class OptionalValueJsonTest
 
         public class Serialize : WithJsonTypeResolver
         {
+            [Fact]
+            public void Should_Respect_An_Existing_ShouldSerialize_Predicate()
+            {
+                var included = new TestDataSingle<int>(0);
+                var excluded = new TestDataSingle<int>(0);
+                var resolver = new DefaultJsonTypeInfoResolver();
+                resolver.Modifiers.Add(typeInfo =>
+                {
+                    if (typeInfo.Type == typeof(TestDataSingle<int>))
+                    {
+                        typeInfo.Properties.Single().ShouldSerialize = (owner, value) =>
+                            !ReferenceEquals(owner, excluded) && ((OptionalValue<int>)value!).SpecifiedValue == 0;
+                    }
+                });
+                var options = new JsonSerializerOptions { TypeInfoResolver = resolver }.AddOptionalValueSupport();
+
+                JsonSerializer.Serialize(included, options).ShouldBe("""{"SingleValue":0}""");
+                JsonSerializer.Serialize(excluded, options).ShouldBe("{}");
+                JsonSerializer.Serialize(new TestDataSingle<int>(1), options).ShouldBe("{}");
+                JsonSerializer.Serialize(new TestDataSingle<int>(default), options).ShouldBe("{}");
+            }
+
             [Fact]
             public void Should_Omit_When_Unspecified()
             {
