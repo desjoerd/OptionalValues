@@ -27,7 +27,15 @@ internal sealed class OptionalValueJsonConverter<T>(JsonConverter inner) : JsonC
 
     /// <inheritdoc />
     public override OptionalValue<T> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-        => _inner.Read(ref reader, typeof(T), options)!;
+    {
+        // Calling the inner converter directly bypasses the serializer's null handling.
+        if (reader.TokenType == JsonTokenType.Null && default(T) is null && !_inner.HandleNull)
+        {
+            return new OptionalValue<T>(default!);
+        }
+
+        return _inner.Read(ref reader, typeof(T), options)!;
+    }
 
     /// <inheritdoc />
     public override void Write(Utf8JsonWriter writer, OptionalValue<T> value, JsonSerializerOptions options)
@@ -41,7 +49,12 @@ internal sealed class OptionalValueJsonConverter<T>(JsonConverter inner) : JsonC
             ThrowWritingUnspecified();
         }
 
-        // Write the value or null if the value is null
+        if (value.SpecifiedValue is null && !_inner.HandleNull)
+        {
+            writer.WriteNullValue();
+            return;
+        }
+
         _inner.Write(writer, value.SpecifiedValue, options);
     }
 
